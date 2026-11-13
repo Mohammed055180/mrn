@@ -1,11 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import AdminPanel from './AdminPanel.jsx';
-import { createClient } from '@supabase/supabase-js';
+import { supabase } from './supabaseClient.js';
 import { Search, MapPin, BedDouble, Bath, Ruler, Heart, Plus, X, ArrowUpRight, ShieldCheck, SlidersHorizontal, Building2, KeyRound, Menu } from 'lucide-react';
 
-const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
-const supabaseKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
-const supabase = supabaseUrl && supabaseKey && !supabaseUrl.includes('YOUR_PROJECT') ? createClient(supabaseUrl, supabaseKey) : null;
 const demo = [
  {id:'d1',title:'فيلا عصرية بإطلالة مميزة',city:'الرياض',district:'حي النرجس',price:2450000,type:'فيلا',purpose:'للبيع',beds:5,baths:4,area:360,image:'https://images.unsplash.com/photo-1600595468467-5e6b2c888bc0?auto=format&fit=crop&w=1000&q=85'},
  {id:'d2',title:'شقة أنيقة قريبة من الخدمات',city:'جدة',district:'حي الشاطئ',price:92000,type:'شقة',purpose:'للإيجار',beds:3,baths:2,area:145,image:'https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?auto=format&fit=crop&w=1000&q=85'},
