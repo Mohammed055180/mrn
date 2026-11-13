@@ -1,10 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { createClient } from '@supabase/supabase-js';
+import { supabase } from './supabaseClient.js';
 import { Check, KeyRound, RefreshCw, ShieldCheck, X } from 'lucide-react';
-
-const url = import.meta.env.VITE_SUPABASE_URL;
-const key = import.meta.env.VITE_SUPABASE_ANON_KEY;
-const supabase = url && key ? createClient(url, key) : null;
 
 export default function AdminPanel() {
   const [open, setOpen] = useState(false);
