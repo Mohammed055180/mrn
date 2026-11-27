@@ -47,6 +47,11 @@ export default function AdminPanel() {
         setResetMode(true);
         setNotice('أنشئ كلمة مرور جديدة لإكمال دخول المشرف.');
       }
+      if (event === 'SIGNED_IN') {
+        setOpen(true);
+        setResetMode(false);
+        setPassword('');
+      }
     });
     return () => subscription.unsubscribe();
   }, []);
@@ -58,9 +63,27 @@ export default function AdminPanel() {
     setNotice('');
     const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
     setBusy(false);
-    if (error) { setPassword(''); return setNotice('بيانات الدخول غير صحيحة. استخدم استعادة كلمة المرور إذا لم تتذكرها.'); }
+    if (error) { setPassword(''); return setNotice('بيانات الدخول غير صحيحة. استخدم رابط الدخول إلى البريد إذا أردت إبقاء كلمة المرور.'); }
     setPassword('');
     await refresh();
+  };
+
+  const requestMagicLink = async () => {
+    if (!supabase) return setNotice('إعدادات Supabase غير متاحة.');
+    if (!email.trim()) return setNotice('أدخل بريد المشرف أولاً.');
+    setBusy(true);
+    setNotice('');
+    const { error } = await supabase.auth.signInWithOtp({
+      email: email.trim(),
+      options: {
+        shouldCreateUser: false,
+        emailRedirectTo: window.location.origin + '/',
+      },
+    });
+    setBusy(false);
+    setNotice(error
+      ? 'تعذر إرسال رابط الدخول. انتظر قليلاً ثم حاول مجدداً، وتأكد من البريد.'
+      : 'أرسلنا رابط دخول لمرة واحدة إلى بريدك. افتح أحدث رسالة واضغط الرابط مرة واحدة؛ لن تتغير كلمة مرورك.');
   };
 
   const requestPasswordReset = async () => {
@@ -139,7 +162,8 @@ export default function AdminPanel() {
           <label>البريد الإلكتروني<input type="email" required autoComplete="username" value={email} onChange={e => setEmail(e.target.value)} /></label>
           <label>كلمة المرور<input type="password" required autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} /></label>
           <button className="primary submit" disabled={busy}><KeyRound size={16} /> {busy ? 'جارٍ التحقق...' : 'دخول المشرف'}</button>
-          <button type="button" className="outline submit" disabled={busy} onClick={requestPasswordReset}><Mail size={16} /> نسيت كلمة المرور؟ أرسل رابطاً جديداً</button>
+          <button type="button" className="outline submit" disabled={busy} onClick={requestMagicLink}><Mail size={16} /> دخول آمن عبر البريد دون تغيير كلمة المرور</button>
+          <button type="button" className="outline submit" disabled={busy} onClick={requestPasswordReset}><Mail size={16} /> نسيت كلمة المرور؟ أرسل رابط استعادة</button>
           <small>تحتاج إلى حساب Supabase مفعل وصلاحية مشرف من مسؤول المشروع.</small>
         </form>}
         {notice && <p className="admin-notice" role="status">{notice}</p>}
