@@ -21,7 +21,7 @@ export default function AdminPanel() {
     if (!allowed) {
       setItems([]);
       setBusy(false);
-      setNotice(user ? 'هذا الحساب ليس لديه صلاحية المشرف.' : 'سجّل الدخول بحساب المشرف.');
+      setNotice(user && !user.is_anonymous ? 'هذا الحساب ليس لديه صلاحية المشرف.' : 'سجّل الدخول بحساب المشرف.');
       return;
     }
     const { data, error } = await supabase.from('listings')
@@ -43,7 +43,7 @@ export default function AdminPanel() {
     setNotice('');
     const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
     setBusy(false);
-    if (error) return setNotice('تعذر تسجيل الدخول. تحقق من البريد وكلمة المرور.');
+    if (error) { setPassword(''); return setNotice('تعذر تسجيل الدخول. أعد تعيين كلمة المرور إذا استمرت المشكلة.'); }
     setPassword('');
     await refresh();
   };
