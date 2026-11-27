@@ -13,6 +13,8 @@ export default function AdminPanel() {
   const [resetMode, setResetMode] = useState(false);
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [emailCodeMode, setEmailCodeMode] = useState(false);
+  const [emailCode, setEmailCode] = useState('');
 
   const refresh = async () => {
     if (!supabase) return;
@@ -36,8 +38,8 @@ export default function AdminPanel() {
   };
 
   useEffect(() => {
-    if (open && !resetMode) refresh();
-  }, [open, resetMode]);
+    if (open && !resetMode && !emailCodeMode) refresh();
+  }, [open, resetMode, emailCodeMode]);
 
   useEffect(() => {
     if (!supabase) return;
@@ -50,6 +52,8 @@ export default function AdminPanel() {
       if (event === 'SIGNED_IN') {
         setOpen(true);
         setResetMode(false);
+        setEmailCodeMode(false);
+        setEmailCode('');
         setPassword('');
       }
     });
@@ -81,9 +85,26 @@ export default function AdminPanel() {
       },
     });
     setBusy(false);
-    setNotice(error
-      ? 'تعذر إرسال رابط الدخول. انتظر قليلاً ثم حاول مجدداً، وتأكد من البريد.'
-      : 'أرسلنا رابط دخول لمرة واحدة إلى بريدك. افتح أحدث رسالة واضغط الرابط مرة واحدة؛ لن تتغير كلمة مرورك.');
+    if (error) return setNotice('تعذر إرسال رمز الدخول. انتظر قليلاً ثم حاول مجدداً، وتأكد من البريد.');
+    setEmailCodeMode(true);
+    setEmailCode('');
+    setNotice('أرسلنا رسالة دخول لمرة واحدة. أدخل الرمز إن ظهر في الرسالة، أو اضغط رابط الدخول الموجود فيها؛ لن تتغير كلمة مرورك.');
+  };
+
+  const verifyEmailCode = async (event) => {
+    event.preventDefault();
+    if (!supabase) return setNotice('إعدادات Supabase غير متاحة.');
+    const token = emailCode.trim();
+    if (!/^\d{6,8}$/.test(token)) return setNotice('أدخل رمز التحقق المكوّن من 6 إلى 8 أرقام.');
+    setBusy(true);
+    setNotice('');
+    const { error } = await supabase.auth.verifyOtp({ email: email.trim(), token, type: 'email' });
+    setBusy(false);
+    if (error) return setNotice('الرمز غير صحيح أو انتهت صلاحيته. تحقق من أحدث رسالة أو أرسل رمزاً جديداً.');
+    setEmailCodeMode(false);
+    setEmailCode('');
+    setPassword('');
+    await refresh();
   };
 
   const requestPasswordReset = async () => {
@@ -158,11 +179,17 @@ export default function AdminPanel() {
           <label>تأكيد كلمة المرور<input type="password" required minLength={8} autoComplete="new-password" value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} /></label>
           <button className="primary submit" disabled={busy}><KeyRound size={16} /> {busy ? 'جارٍ الحفظ...' : 'حفظ كلمة المرور'}</button>
           <button type="button" className="outline submit" disabled={busy} onClick={() => { setResetMode(false); setNotice(''); }}>العودة إلى دخول المشرف</button>
+        </form> : emailCodeMode ? <form className="admin-login" onSubmit={verifyEmailCode}>
+          <p>أدخل رمز الدخول المرسل إلى بريدك. إذا وصلتك رسالة برابط، افتح الرابط مرة واحدة بدلاً من إدخال الرمز.</p>
+          <label>رمز التحقق<input type="text" inputMode="numeric" autoComplete="one-time-code" maxLength={8} value={emailCode} onChange={e => setEmailCode(e.target.value.replace(/\D/g, '').slice(0, 8))} /></label>
+          <button className="primary submit" disabled={busy}><KeyRound size={16} /> {busy ? 'جارٍ التحقق...' : 'تحقق من الرمز ودخول المشرف'}</button>
+          <button type="button" className="outline submit" disabled={busy} onClick={requestMagicLink}><Mail size={16} /> إرسال رسالة دخول جديدة</button>
+          <button type="button" className="outline submit" disabled={busy} onClick={() => { setEmailCodeMode(false); setEmailCode(''); setNotice(''); }}>العودة إلى دخول كلمة المرور</button>
         </form> : <form className="admin-login" onSubmit={signIn}>
           <label>البريد الإلكتروني<input type="email" required autoComplete="username" value={email} onChange={e => setEmail(e.target.value)} /></label>
           <label>كلمة المرور<input type="password" required autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} /></label>
           <button className="primary submit" disabled={busy}><KeyRound size={16} /> {busy ? 'جارٍ التحقق...' : 'دخول المشرف'}</button>
-          <button type="button" className="outline submit" disabled={busy} onClick={requestMagicLink}><Mail size={16} /> دخول آمن عبر البريد دون تغيير كلمة المرور</button>
+          <button type="button" className="outline submit" disabled={busy} onClick={requestMagicLink}><Mail size={16} /> إرسال رمز الدخول إلى البريد</button>
           <button type="button" className="outline submit" disabled={busy} onClick={requestPasswordReset}><Mail size={16} /> نسيت كلمة المرور؟ أرسل رابط استعادة</button>
           <small>تحتاج إلى حساب Supabase مفعل وصلاحية مشرف من مسؤول المشروع.</small>
         </form>}
