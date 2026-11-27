@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { supabase } from './supabaseClient.js';
-import { Check, KeyRound, RefreshCw, ShieldCheck, X } from 'lucide-react';
+import { Check, KeyRound, RefreshCw, ShieldCheck, X, Mail } from 'lucide-react';
 
 export default function AdminPanel() {
   const [open, setOpen] = useState(false);
@@ -10,6 +10,9 @@ export default function AdminPanel() {
   const [items, setItems] = useState([]);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
+  const [resetMode, setResetMode] = useState(false);
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
 
   const refresh = async () => {
     if (!supabase) return;
@@ -33,8 +36,20 @@ export default function AdminPanel() {
   };
 
   useEffect(() => {
-    if (open) refresh();
-  }, [open]);
+    if (open && !resetMode) refresh();
+  }, [open, resetMode]);
+
+  useEffect(() => {
+    if (!supabase) return;
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event) => {
+      if (event === 'PASSWORD_RECOVERY') {
+        setOpen(true);
+        setResetMode(true);
+        setNotice('أنشئ كلمة مرور جديدة لإكمال دخول المشرف.');
+      }
+    });
+    return () => subscription.unsubscribe();
+  }, []);
 
   const signIn = async (event) => {
     event.preventDefault();
@@ -43,8 +58,39 @@ export default function AdminPanel() {
     setNotice('');
     const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
     setBusy(false);
-    if (error) { setPassword(''); return setNotice('تعذر تسجيل الدخول. أعد تعيين كلمة المرور إذا استمرت المشكلة.'); }
+    if (error) { setPassword(''); return setNotice('بيانات الدخول غير صحيحة. استخدم استعادة كلمة المرور إذا لم تتذكرها.'); }
     setPassword('');
+    await refresh();
+  };
+
+  const requestPasswordReset = async () => {
+    if (!supabase) return setNotice('إعدادات Supabase غير متاحة.');
+    if (!email.trim()) return setNotice('أدخل بريد المشرف أولاً.');
+    setBusy(true);
+    setNotice('');
+    const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+      redirectTo: window.location.origin + '/',
+    });
+    setBusy(false);
+    setNotice(error
+      ? 'تعذر إرسال رابط الاستعادة. انتظر قليلاً ثم حاول مجدداً، أو تحقق من إعدادات البريد في Supabase.'
+      : 'أرسلنا رابط استعادة إلى بريدك. افتح أحدث رسالة مرة واحدة فقط، ثم عيّن كلمة المرور هنا.');
+  };
+
+  const saveNewPassword = async (event) => {
+    event.preventDefault();
+    if (!newPassword || newPassword.length < 8) return setNotice('كلمة المرور الجديدة يجب أن تتكون من 8 أحرف على الأقل.');
+    if (newPassword !== confirmPassword) return setNotice('تأكيد كلمة المرور غير مطابق.');
+    setBusy(true);
+    setNotice('');
+    const { error } = await supabase.auth.updateUser({ password: newPassword });
+    setBusy(false);
+    if (error) return setNotice('تعذر حفظ كلمة المرور. افتح أحدث رابط استعادة من بريدك وحاول مجدداً.');
+    setPassword('');
+    setNewPassword('');
+    setConfirmPassword('');
+    setResetMode(false);
+    setNotice('تم تحديث كلمة المرور. يمكنك الآن دخول المشرف.');
     await refresh();
   };
 
@@ -84,10 +130,16 @@ export default function AdminPanel() {
             <div className="admin-card-actions"><button className="primary" disabled={busy} onClick={() => review(item.id, 'published')}><Check size={15} /> اعتماد ونشر</button>
               <button className="admin-reject" disabled={busy} onClick={() => review(item.id, 'rejected')}><X size={15} /> رفض</button></div>
           </article>)}</div> : <p className="empty">لا توجد إعلانات بانتظار المراجعة.</p>}
-        </> : <form className="admin-login" onSubmit={signIn}>
+        </> : resetMode ? <form className="admin-login" onSubmit={saveNewPassword}>
+          <label>كلمة المرور الجديدة<input type="password" required minLength={8} autoComplete="new-password" value={newPassword} onChange={e => setNewPassword(e.target.value)} /></label>
+          <label>تأكيد كلمة المرور<input type="password" required minLength={8} autoComplete="new-password" value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} /></label>
+          <button className="primary submit" disabled={busy}><KeyRound size={16} /> {busy ? 'جارٍ الحفظ...' : 'حفظ كلمة المرور'}</button>
+          <button type="button" className="outline submit" disabled={busy} onClick={() => { setResetMode(false); setNotice(''); }}>العودة إلى دخول المشرف</button>
+        </form> : <form className="admin-login" onSubmit={signIn}>
           <label>البريد الإلكتروني<input type="email" required autoComplete="username" value={email} onChange={e => setEmail(e.target.value)} /></label>
           <label>كلمة المرور<input type="password" required autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} /></label>
           <button className="primary submit" disabled={busy}><KeyRound size={16} /> {busy ? 'جارٍ التحقق...' : 'دخول المشرف'}</button>
+          <button type="button" className="outline submit" disabled={busy} onClick={requestPasswordReset}><Mail size={16} /> نسيت كلمة المرور؟ أرسل رابطاً جديداً</button>
           <small>تحتاج إلى حساب Supabase مفعل وصلاحية مشرف من مسؤول المشروع.</small>
         </form>}
         {notice && <p className="admin-notice" role="status">{notice}</p>}
